@@ -4,12 +4,13 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-class AddNameToUsersTable extends Migration
+// Anonymous migration class (Laravel 8.37+): no class name, so it can never
+// clash with another migration's class name.
+return new class extends Migration
 {
     /**
-     * Run the migrations.
-     *
-     * Nullable so existing users keep working until a name is filled in.
+     * Add a nullable name column so existing users keep working
+     * until a name is filled in.
      *
      * @return void
      */
@@ -35,4 +36,4 @@ class AddNameToUsersTable extends Migration
             });
         }
     }
-}
+};
