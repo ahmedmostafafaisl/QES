@@ -13,9 +13,25 @@ class AuthController extends Controller
         return response(['data' => $items, 'status' => 200]);
     }
 
+    /**
+     * List evaluators (id, name, email) so the frontend can pick which
+     * ones to show in the /extensions/filter report.
+     */
+    public function evaluators()
+    {
+        $items = User::evaluators()
+            ->select('id', 'name', 'email', 'employee_number')
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get();
+
+        return response(['data' => $items, 'status' => 200]);
+    }
+
     public function store(Request $request)
     {
         $request->validate([
+            "name" => "nullable|string|max:255",
             "email" => "required|email|unique:users,email",
             "role" => "required|string",
             "employee_number" => "required|string",
@@ -28,6 +44,7 @@ class AuthController extends Controller
         ]);
 
         $department = new User();
+        $department->name = $request->name;
         $department->email = $request->email;
         $department->role = $request->role;
         $department->employee_number = $request->employee_number;
@@ -66,6 +83,7 @@ class AuthController extends Controller
     {
 
             $request->validate([
+                "name" => "nullable|string|max:255",
                 "email" => "required|email",
                 "role" => "required|string",
                 "employee_number" => "required|string",
@@ -73,6 +91,9 @@ class AuthController extends Controller
             ]);
 
             $user = User::findOrFail($id);
+            if ($request->has('name')) {
+                $user->name = $request->name;
+            }
             $user->email = $request->email;
             $user->employee_number = $request->employee_number;
             // $user->department_id = $request->department_id;

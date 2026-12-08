@@ -17,7 +17,10 @@ class User extends Authenticatable
      *
      * @var array<int, string>
      */
+    public const ROLE_EVALUATOR = 'Evaluator';
+
     protected $fillable = [
+        'name',
         'email',
         'role',
         'employee_number',
@@ -34,6 +37,8 @@ class User extends Authenticatable
         return $this->belongsToMany(Department::class , 'department_user');
     }
 
-
-    
+    public function scopeEvaluators($query)
+    {
+        return $query->where('role', self::ROLE_EVALUATOR);
+    }
 }

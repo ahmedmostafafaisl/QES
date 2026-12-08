@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Extension;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -115,6 +116,10 @@ class ExtensionsController extends Controller
         $request->validate([
             'date_from' => 'required|date',
             'date_to' => 'required|date|after_or_equal:date_from',
+            // Optional: the evaluators picked in the frontend (from GET /api/users/evaluators).
+            // Leave it out to include every user whose role is Evaluator.
+            'evaluator_ids' => 'nullable|array',
+            'evaluator_ids.*' => 'integer',
         ]);
 
         // Inputs
@@ -124,8 +129,13 @@ class ExtensionsController extends Controller
         $perPage = $request->get('per_page', 10);
         $page = $request->get('page', 1);
 
-        // Evaluators to filter
-        $evaluatorIds = [13, 44, 51, 74];
+        // Evaluators to filter: read from the users table instead of a fixed list
+        $evaluatorsQuery = User::evaluators()->select('id', 'name', 'email')->orderBy('id');
+        if ($request->filled('evaluator_ids')) {
+            $evaluatorsQuery->whereIn('id', $request->input('evaluator_ids'));
+        }
+        $evaluatorUsers = $evaluatorsQuery->get()->keyBy('id');
+        $evaluatorIds = $evaluatorUsers->keys()->all();
 
         // Totals Query
         $totalsQuery = DB::table('evaluations')
@@ -178,7 +188,7 @@ class ExtensionsController extends Controller
         foreach ($paginatedDates as $date) {
             $evaluators = $groupedResults[$date];
 
-            $formattedEvaluators = $evaluatorIdsCollection->map(function ($evaluatorId) use ($evaluators, $totals) {
+            $formattedEvaluators = $evaluatorIdsCollection->map(function ($evaluatorId) use ($evaluators, $totals, $evaluatorUsers) {
                 $dailyData = $evaluators->firstWhere('evaluator_id', $evaluatorId) ?? (object) [
                     'calls' => 0,
                     'violations' => 0,
@@ -191,8 +201,12 @@ class ExtensionsController extends Controller
                     'total_warnings' => 0,
                 ]);
 
+                $evaluator = $evaluatorUsers->get($evaluatorId);
+
                 return [
                     'evaluator_id' => $evaluatorId,
+                    'evaluator_name' => $evaluator->name ?? null,
+                    'evaluator_email' => $evaluator->email ?? null,
                     'calls' => $dailyData->calls,
                     'violations' => $dailyData->violations,
                     'warnings' => $dailyData->warnings,
