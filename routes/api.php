@@ -26,6 +26,7 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 Route::prefix('users')->group(function () {
     Route::get("/", [AuthController::class, "index"]);
     Route::get("/evaluators", [AuthController::class, "evaluators"]);
+    Route::get("/roles", [AuthController::class, "roles"]);
     Route::get("/user/{user}", [AuthController::class, "show"]);
     Route::get("/user/data/{user}", [AuthController::class, "single"]);
     Route::post("/store", [AuthController::class, "store"]);

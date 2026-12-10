@@ -31,6 +31,17 @@ class AuthController extends Controller
         return response(['data' => $items, 'status' => 200]);
     }
 
+    /**
+     * The allowed roles and statuses, for the add/edit user form dropdowns.
+     */
+    public function roles()
+    {
+        return response(['data' => [
+            'roles' => User::ROLES,
+            'statuses' => User::STATUSES,
+        ], 'status' => 200]);
+    }
+
     public function store(Request $request)
     {
         $this->normalizeDepartmentIds($request);
@@ -38,19 +49,20 @@ class AuthController extends Controller
         $request->validate(array_merge([
             "name" => "nullable|string|max:255",
             "email" => "required|email|unique:users,email",
-            "role" => "required|string",
+            "role" => ["required", "string", Rule::in(User::ROLES)],
+            "status" => ["nullable", "string", Rule::in(User::STATUSES)],
             "employee_number" => "required|string",
         ], $this->departmentRules()),
         array_merge([
-            'role.required'=> 'يجب إختيار دور الموظف', // custom message
             'email.required'=> 'يجب إدخال البريد الإلكترونى', // custom message
             'email.unique'=> 'لا يمكن تكرار البريد الإلكترونى', // custom message
-        ], $this->departmentMessages()));
+        ], $this->roleStatusMessages(), $this->departmentMessages()));
 
         $user = new User();
         $user->name = $request->name;
         $user->email = $request->email;
         $user->role = $request->role;
+        $user->status = $request->input('status') ?: User::STATUS_ACTIVE;
         $user->employee_number = $request->employee_number;
         $user->save();
 
@@ -89,9 +101,11 @@ class AuthController extends Controller
         $request->validate(array_merge([
             "name" => "nullable|string|max:255",
             "email" => ["required", "email", Rule::unique('users', 'email')->ignore($id)],
-            "role" => "required|string",
+            "role" => ["required", "string", Rule::in(User::ROLES)],
+            // Optional: leave it out to keep the current status.
+            "status" => ["sometimes", "required", "string", Rule::in(User::STATUSES)],
             "employee_number" => "required|string",
-        ], $this->departmentRules()), $this->departmentMessages());
+        ], $this->departmentRules()), array_merge($this->roleStatusMessages(), $this->departmentMessages()));
 
         $user = User::findOrFail($id);
         if ($request->has('name')) {
@@ -100,6 +114,9 @@ class AuthController extends Controller
         $user->email = $request->email;
         $user->employee_number = $request->employee_number;
         $user->role = $request->role;
+        if ($request->has('status')) {
+            $user->status = $request->status;
+        }
         $user->update();
 
         // Only touch departments when the request sends department_id.
@@ -151,6 +168,16 @@ class AuthController extends Controller
             ->all();
 
         $request->merge(['department_id' => $ids]);
+    }
+
+    private function roleStatusMessages(): array
+    {
+        return [
+            'role.required' => 'يجب إختيار دور الموظف',
+            'role.in' => 'الدور المختار غير صحيح، يجب إختيار أحد الأدوار: ' . implode('، ', User::ROLES),
+            'status.required' => 'يجب إختيار حالة الموظف',
+            'status.in' => 'الحالة المختارة غير صحيحة، يجب إختيار: ' . implode('، ', User::STATUSES),
+        ];
     }
 
     private function departmentRules(): array
